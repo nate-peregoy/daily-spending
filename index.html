@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daily Spending</title>
-<meta name="theme-color" content="#f2f5f0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f5e4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#031f12" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Spending">
@@ -17,11 +17,13 @@
 /* Layout: phone-first, three tabs in a bottom bar (Overview, Expenses, Setup) with an Add button above it.
    The green "left to spend" block is the one loud element; everything else is quiet rows on the page background.
    Adding an expense is its own full screen in normal page flow, so the phone keyboard never covers a fixed panel. */
+/* Palette: forest #084634, cream #F5F5E4, deep pine #031F12, sky #BCDBF0. Red is only for "over budget". */
 :root {
-  --bg: #f2f5f0; --surface: #ffffff; --ink: #19231d; --muted: #5a675e; --line: #dce4d9;
-  --accent: #3f6f3d; --accent-ink: #ffffff; --accent-soft: #e1ebde;
-  --over: #b03e2c; --over-soft: #f7e3de; --back: #2a6a8a;
-  --hero-bg: #3f6f3d; --hero-ink: #ffffff; --hero-track: rgba(255,255,255,.28); --hero-fill: #ffffff; --hero-over-bg: #a23a29;
+  --bg: #f5f5e4; --surface: #fcfcf3; --ink: #031f12; --muted: #506355; --line: #deddc9;
+  --accent: #084634; --accent-ink: #f5f5e4; --accent-soft: #d8e8ea;
+  --over: #a63a26; --over-soft: #f3ded6; --back: #2c6385;
+  --hero-bg: #084634; --hero-ink: #f5f5e4; --hero-track: rgba(245,245,228,.22); --hero-fill: #bcdbf0; --hero-over-bg: #8e3424;
+  --shadow: rgba(3, 31, 18, .3);
   --display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
@@ -29,10 +31,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111613; --surface: #1a221d; --ink: #e6ede7; --muted: #9aaa9f; --line: #2a352e;
-    --accent: #8fc389; --accent-ink: #0e1e0d; --accent-soft: #233429;
-    --over: #f08b75; --over-soft: #3b231e; --back: #7cc0e0;
-    --hero-bg: #24402a; --hero-ink: #eef5ee; --hero-track: rgba(255,255,255,.16); --hero-fill: #9fd199; --hero-over-bg: #5a2a22;
+    --bg: #031f12; --surface: #0b2c1f; --ink: #f5f5e4; --muted: #a0aa9a; --line: #1c3a2d;
+    --accent: #bcdbf0; --accent-ink: #031f12; --accent-soft: #1f3b33;
+    --over: #f0907a; --over-soft: #3a1f18; --back: #bcdbf0;
+    --hero-bg: #084634; --hero-ink: #f5f5e4; --hero-track: rgba(245,245,228,.18); --hero-fill: #bcdbf0; --hero-over-bg: #6a2a1f;
+    --shadow: rgba(0, 0, 0, .45);
     color-scheme: dark;
   }
 }
@@ -98,7 +101,7 @@ button.pill { min-height: 44px; padding: 0 16px; font-size: 0.95rem; font-weight
 /* bottom dock */
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; pointer-events: none; }
 .fabwrap { display: flex; justify-content: flex-end; padding-bottom: 12px; }
-.fab { pointer-events: auto; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 28px; background: var(--accent); color: var(--accent-ink); font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(20, 40, 20, 0.28); }
+.fab { pointer-events: auto; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 28px; background: var(--accent); color: var(--accent-ink); font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px var(--shadow); }
 .fab:active { transform: scale(0.97); }
 .fab svg, .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .tabs { pointer-events: auto; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
