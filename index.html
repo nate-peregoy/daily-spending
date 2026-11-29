@@ -152,6 +152,9 @@ legend, .field > span { padding: 0; margin-bottom: 8px; display: block; font-wei
 .primary { border: 0; background: var(--accent); color: var(--accent-ink); }
 .secondary { border: 1px solid var(--line); background: var(--surface); }
 .secondary.danger { color: var(--over); border-color: var(--over); background: transparent; }
+.primary.danger { background: var(--over); color: var(--bg); }
+#confirmBody p { margin: 0; }
+label.secondary { display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .primary:active, .secondary:active { opacity: 0.85; }
 .msg { margin: 0; font-size: 0.95rem; min-height: 1.3em; }
 .msg.err { color: var(--over); font-weight: 500; }
@@ -221,12 +224,20 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
         <label><input class="sr" type="radio" name="theme" value="system"><span>Match phone</span></label>
       </div>
       <hr>
+      <h2>Import expenses</h2>
+      <p class="muted" style="margin:-10px 0 0">Bring in past expenses from a spreadsheet (.xlsx or .csv). It needs a Date and a Category column, plus either an Amount column or one column per card. You'll see what was found before anything is added.</p>
+      <label class="secondary">Import a spreadsheet<input type="file" id="importSheet" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+      <hr>
       <h2>Backup</h2>
       <p class="muted" style="margin:-10px 0 0">Everything is saved on this phone only. Save a backup now and then (to Files, email, or Drive) so nothing is lost if the phone is replaced or the browser is cleared.</p>
       <button class="secondary" type="button" id="exportBtn">Save a backup</button>
       <label class="secondary" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restore from a backup<input type="file" id="importFile" accept=".json,application/json" hidden></label>
       <p class="msg" id="backupMsg" role="status"></p>
       <button class="secondary danger" type="button" id="confirmRestore" hidden>Replace my data with this backup</button>
+      <hr>
+      <h2>Start over</h2>
+      <p class="muted" style="margin:-10px 0 0">Deletes every expense saved on this phone. Your budget and cards stay.</p>
+      <button class="primary danger" type="button" id="clearAll">Clear all data</button>
     </section>
   </main>
 
@@ -269,6 +280,21 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
       <button class="secondary danger" id="deleteBtn" type="button" hidden>Delete this expense</button>
     </div>
   </form>
+</div>
+
+<div id="confirmView" hidden>
+  <div class="formHead">
+    <div class="col">
+      <button class="textbtn" id="confirmCancel" type="button">Cancel</button>
+      <h2 id="confirmTitle" tabindex="-1"></h2>
+      <span></span>
+    </div>
+  </div>
+  <div class="col stack" style="gap:16px;padding-top:12px;padding-bottom:40px">
+    <div class="stack" id="confirmBody"></div>
+    <button class="primary" id="confirmOk" type="button"></button>
+    <button class="secondary" id="confirmAlt" type="button"></button>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
@@ -464,24 +490,33 @@ function openForm(x, presetCategory) {
   $("saveMore").hidden = !!x;
   $("deleteBtn").hidden = !x;
   msg("formMsg", "");
-  returnScroll = scrollY;
-  $("app").hidden = true;
-  $("formView").hidden = false;
-  scrollTo(0, 0);
-  history.pushState({ form: true }, ""); // so the phone's back button or swipe closes the form
+  showScreen("formView");
   (x ? $("formTitle") : $("amount")).focus();
 }
-function hideForm() {
-  if ($("formView").hidden) return;
+// full screens that replace the app view: the add/edit form and the confirm screen
+let openScreen = null;
+function showScreen(id) {
+  returnScroll = scrollY;
+  openScreen = id;
+  $("app").hidden = true;
+  $(id).hidden = false;
+  scrollTo(0, 0);
+  history.pushState({ screen: true }, ""); // so the phone's back button or swipe closes it
+}
+function hideScreen() {
+  if (!openScreen) return;
+  $(openScreen).hidden = true;
+  openScreen = null;
   editing = null;
-  $("formView").hidden = true;
   $("app").hidden = false;
   scrollTo(0, returnScroll);
 }
-function closeForm() { hideForm(); if (history.state?.form) history.back(); }
-addEventListener("popstate", hideForm);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("formView").hidden) closeForm(); });
+function closeForm() { const was = openScreen; hideScreen(); if (was && history.state?.screen) history.back(); }
+history.scrollRestoration = "manual"; // we set the scroll position ourselves when a screen closes
+addEventListener("popstate", hideScreen);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && openScreen) closeForm(); });
 $("cancelBtn").onclick = closeForm;
+$("confirmCancel").onclick = closeForm;
 $("fab").onclick = () => openForm(null, filter);
 
 function saveExpense(another) {
@@ -588,6 +623,216 @@ $("confirmRestore").onclick = () => {
   loadDraft(); render();
   msg("backupMsg", "");
   toast("Restored from backup");
+};
+
+/* ---------- confirm screen (import preview, clear all) ---------- */
+function askConfirm({ title, lines, ok, danger, onOk, alt, onAlt }) {
+  $("confirmTitle").textContent = title;
+  $("confirmBody").replaceChildren(...lines.map(t => el("p", { textContent: t })));
+  $("confirmOk").hidden = !ok;
+  $("confirmOk").textContent = ok || "";
+  $("confirmOk").className = "primary" + (danger ? " danger" : "");
+  $("confirmOk").onclick = onOk || null;
+  $("confirmAlt").hidden = !alt;
+  $("confirmAlt").textContent = alt || "";
+  $("confirmAlt").onclick = onAlt || null;
+  showScreen("confirmView");
+  $("confirmTitle").focus();
+}
+
+$("clearAll").onclick = () => {
+  const before = state.expenses, n = before.length;
+  if (!n) return toast("There are no expenses to clear");
+  askConfirm({
+    title: "Clear all data?", danger: true,
+    lines: ["This deletes all " + n + " expenses saved on this phone, for every month.", "Your budget amounts, categories and cards stay as they are.", "This can't be undone. Save a backup first if you might want them back."],
+    ok: "Delete all " + n + " expenses",
+    onOk: () => {
+      state.expenses = [];
+      if (!save()) { state.expenses = before; return; }
+      filter = null; render(); closeForm();
+      toast("Cleared all expenses");
+    },
+    alt: "Save a backup first", onAlt: () => $("exportBtn").click(),
+  });
+};
+
+/* ---------- import a spreadsheet ---------- */
+const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const ymd = (y, m, d) => y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0") : null;
+const longDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+
+function parseCsv(text) {
+  const first = text.split(/\r?\n/, 1)[0];
+  const delim = [",", "\t", ";"].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) { if (ch !== '"') cell += ch; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (ch === '"') quoted = true;
+    else if (ch === delim) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// Minimal .xlsx reader: an .xlsx is a zip of XML files. Unzips with the browser's own inflate and returns each sheet as rows of cells.
+// shortcut: no zip64 and no old binary .xls; swap in a spreadsheet library if files over ~4 GB or .xls ever matter.
+async function readXlsx(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+  let end = buf.byteLength - 22;
+  while (end >= 0 && dv.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("not a zip");
+  const files = {};
+  for (let i = 0, p = dv.getUint32(end + 16, true), n = dv.getUint16(end + 10, true); i < n; i++) {
+    const nameLen = dv.getUint16(p + 28, true);
+    files[td.decode(u8.subarray(p + 46, p + 46 + nameLen))] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), at: dv.getUint32(p + 42, true) };
+    p += 46 + nameLen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  const xml = async (name) => {
+    const f = files[name];
+    if (!f) return null;
+    const start = f.at + 30 + dv.getUint16(f.at + 26, true) + dv.getUint16(f.at + 28, true);
+    const data = u8.subarray(start, start + f.size);
+    const text = f.method === 0 ? td.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    return new DOMParser().parseFromString(text, "application/xml");
+  };
+  const tags = (node, name) => node ? [...node.getElementsByTagName(name)] : [];
+  const strings = tags(await xml("xl/sharedStrings.xml"), "si").map(si => tags(si, "t").filter(t => t.parentNode.nodeName !== "rPh").map(t => t.textContent).join(""));
+  const target = {};
+  for (const r of tags(await xml("xl/_rels/workbook.xml.rels"), "Relationship")) target[r.getAttribute("Id")] = r.getAttribute("Target");
+  const sheets = [];
+  for (const s of tags(await xml("xl/workbook.xml"), "sheet")) {
+    const t = target[s.getAttribute("r:id")];
+    const doc = t && await xml(t.startsWith("/") ? t.slice(1) : "xl/" + t);
+    if (!doc) continue;
+    const rows = [];
+    for (const r of tags(doc, "row")) {
+      const row = [];
+      for (const c of tags(r, "c")) {
+        let col = 0;
+        for (const ch of (c.getAttribute("r") || "").replace(/\d/g, "")) col = col * 26 + ch.charCodeAt(0) - 64;
+        const type = c.getAttribute("t"), v = tags(c, "v")[0]?.textContent;
+        row[col ? col - 1 : row.length] = type === "s" ? strings[+v] ?? "" : type === "inlineStr" ? tags(c, "t").map(x => x.textContent).join("") : v == null ? "" : type && type !== "n" ? v : Number(v);
+      }
+      rows[(+r.getAttribute("r") || rows.length + 1) - 1] = row;
+    }
+    sheets.push(rows);
+  }
+  return sheets;
+}
+
+async function readSpreadsheet(file) {
+  const buf = await file.arrayBuffer(), head = new Uint8Array(buf.slice(0, 2));
+  if (head[0] === 0x50 && head[1] === 0x4b) return readXlsx(buf);
+  if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error("xls");
+  return [parseCsv(new TextDecoder().decode(buf).replace(/^﻿/, ""))];
+}
+
+function cellDate(v) {
+  if (typeof v === "number") return v > 20000 && v < 80000 ? new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10) : null; // Excel stores dates as day numbers
+  const s = String(v ?? "").trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return ymd(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/); // US order: month/day/year
+  return m ? ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1], +m[2]) : null;
+}
+// cents; "$ 45.71" -> 4571, "(100.00)" or "-100" -> -10000, blank or "-" -> 0
+function cellAmount(v) {
+  if (typeof v === "number") return Math.round(v * 100);
+  const s = String(v ?? "").replace(/[$,\s]/g, ""), digits = s.replace(/[()\-+]/g, "");
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(digits)) return 0;
+  return Math.round(parseFloat(digits) * 100) * (/^\(.*\)$/.test(s) || s.startsWith("-") ? -1 : 1);
+}
+console.assert(cellAmount(" $ 45.71 ") === 4571 && cellAmount("$ (100.00)") === -10000 && cellAmount("-") === 0 && cellAmount(12.5) === 1250 && cellDate("5/4/2026") === "2026-05-04" && cellDate(46146) === "2026-05-04" && cellDate("May") === null, "import cell self-check");
+
+// One sheet -> expenses. Reads two layouts: a single Amount column (with an optional "Paid with" column),
+// or one column per card between Category and Notes, which is how her original sheet is laid out.
+function sheetToExpenses(rows) {
+  rows = Array.from(rows, r => Array.from(r || [], c => c ?? ""));
+  const h = rows.findIndex(r => r.some(c => norm(c) === "date") && r.some(c => /^categor/.test(norm(c))));
+  if (h < 0) return [];
+  const width = Math.max(rows[h].length, rows[h - 1]?.length || 0);
+  // a column's name is its header cell, or the cell above it (her sheet stacks "Credit" over "Capital One")
+  const label = Array.from({ length: width }, (_, i) => String(rows[h][i] ?? "").trim() || String(rows[h - 1]?.[i] ?? "").trim());
+  const find = (re) => label.findIndex(l => re.test(norm(l)));
+  const dateCol = find(/^date$/), catCol = find(/^categor/), noteCol = find(/^(notes?|memo|description|details?)$/);
+  const amountCol = find(/^(amount|amt|cost|price|spent)$/), methodCol = find(/^(paidwith|paidby|paymentmethod|payment|method|card|account)$/);
+  const cardCols = amountCol >= 0 ? [] : label.map((_, i) => i).filter(i => label[i] && i > catCol && (noteCol < catCol || i < noteCol) && i !== dateCol && i !== methodCol && !/^total/.test(norm(label[i])));
+  const out = [], waiting = [];
+  let carry = null, year = null;
+  for (const r of rows.slice(h + 1)) {
+    const first = norm(r[dateCol]) || norm(r[catCol]);
+    const mi = MONTH_NAMES.findIndex(m => first === m || (first.length === 3 && m.startsWith(first)));
+    if (mi >= 0 || /total/.test(first)) {
+      // a subtotal row; a month name closes that month, so undated rows below it belong to the next one
+      if (mi >= 0 && year) carry = ymd(mi === 11 ? year + 1 : year, (mi + 1) % 12 + 1, 1);
+      continue;
+    }
+    const d = cellDate(r[dateCol]);
+    if (d) { carry = d; year = +d.slice(0, 4); }
+    const pairs = amountCol >= 0 ? [[String(r[methodCol] ?? "").trim(), cellAmount(r[amountCol])]] : cardCols.map(i => [label[i], cellAmount(r[i])]);
+    for (const [method, c] of pairs) {
+      if (!c) continue;
+      const x = { date: d || carry, amount: c / 100, category: String(r[catCol] ?? "").trim() || "Uncategorized", method: method || "Not recorded", note: String(r[noteCol] ?? "").trim().slice(0, 200) };
+      out.push(x);
+      if (!x.date) waiting.push(x);
+    }
+    if (carry) for (const x of waiting.splice(0)) x.date = carry; // rows above the first date take that date
+  }
+  for (const x of waiting) x.date = todayISO();
+  return out;
+}
+
+$("importSheet").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  let found = [], oldExcel = false;
+  try { found = (await readSpreadsheet(f)).flatMap(sheetToExpenses); }
+  catch (err) { oldExcel = err?.message === "xls"; }
+  if (!found.length) return askConfirm({
+    title: "Nothing to import",
+    lines: oldExcel ? ["Old .xls files can't be read. Open it in Excel, save it as .xlsx, and try again."]
+      : ["No expenses were found in " + f.name + ".", "The sheet needs a header row with Date and Category, plus either an Amount column or one column per card."],
+    alt: "OK", onAlt: closeForm,
+  });
+  // use the app's own spelling where a name matches ("Capital One" -> "Capital One Credit")
+  const cats = state.setup.categories.map(c => c.name), methods = state.setup.methods;
+  const same = (name, list, loose) => { const n = norm(name); return list.find(x => norm(x) === n) || (loose && list.find(x => norm(x).includes(n) || n.includes(norm(x)))) || name; };
+  for (const x of found) { x.category = same(x.category, cats); x.method = same(x.method, methods, true); }
+  // skip rows already in the app, so importing the same file twice doesn't double everything
+  const key = (x) => [x.date, cents(x.amount), norm(x.category), norm(x.method), (x.note || "").trim().toLowerCase()].join("|");
+  const have = new Map();
+  for (const x of state.expenses) have.set(key(x), (have.get(key(x)) || 0) + 1);
+  const fresh = found.filter(x => { const k = key(x), n = have.get(k) || 0; if (n) have.set(k, n - 1); return !n; });
+  const dates = found.map(x => x.date).sort(), dupes = found.length - fresh.length;
+  const newMethods = [...new Set(fresh.map(x => x.method))].filter(m => !methods.includes(m));
+  const newCats = [...new Set(fresh.map(x => x.category))].filter(c => !cats.includes(c));
+  const lines = ["Found " + found.length + " expenses in " + f.name + ", dated " + longDate(dates[0]) + " to " + longDate(dates[dates.length - 1]) + "."];
+  if (dupes) lines.push(dupes + " are already in the app and will be skipped.");
+  if (!fresh.length) return askConfirm({ title: "Already imported", lines, alt: "OK", onAlt: closeForm });
+  lines.push(fresh.length + " will be added, totaling " + fmt(fresh.reduce((s, x) => s + cents(x.amount), 0) / 100) + ".");
+  if (newMethods.length) lines.push("New payment methods will be added: " + newMethods.join(", ") + ".");
+  if (newCats.length) lines.push("These categories aren't in your budget and will show with no budget set: " + newCats.join(", ") + ".");
+  askConfirm({
+    title: "Import expenses?", lines,
+    ok: "Import " + fresh.length + " expenses",
+    onOk: () => {
+      const before = { expenses: state.expenses, methods };
+      const now = new Date().toISOString();
+      state.expenses = [...before.expenses, ...fresh.map((x, i) => ({ id: newId() + i, ...x, created: now }))];
+      state.setup.methods = [...methods, ...newMethods];
+      if (!save()) { state.expenses = before.expenses; state.setup.methods = before.methods; return; }
+      month = fresh.map(x => x.date).sort().pop().slice(0, 7); // show the latest month that was imported
+      filter = null; loadDraft(); render(); closeForm(); showTab("overview");
+      toast("Imported " + fresh.length + " expenses", () => { state.expenses = before.expenses; state.setup.methods = before.methods; save(); loadDraft(); render(); });
+    },
+    alt: "Cancel", onAlt: closeForm,
+  });
 };
 
 /* ---------- appearance (per device, light by default) ---------- */
