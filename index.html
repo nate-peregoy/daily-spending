@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daily Spending</title>
-<meta name="theme-color" content="#4c7a4a">
+<meta name="theme-color" content="#f2f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Spending">
@@ -13,210 +14,248 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Layout: one phone-first column. Month total up top, quick-add form, category budget table, this month's expenses, setup and backup at the bottom. */
+/* Layout: phone-first, three tabs in a bottom bar (Overview, Expenses, Setup) with an Add button above it.
+   The green "left to spend" block is the one loud element; everything else is quiet rows on the page background.
+   Adding an expense is its own full screen in normal page flow, so the phone keyboard never covers a fixed panel. */
 :root {
-  --bg: #f3f6f1; --surface: #ffffff; --ink: #1d2721; --muted: #5d6a61; --line: #dbe3d9;
-  --accent: #4c7a4a; --accent-ink: #ffffff; --accent-soft: #e2ece0;
-  --over: #b03e2c; --over-soft: #f7e3de; --back: #2f6f8f;
+  --bg: #f2f5f0; --surface: #ffffff; --ink: #19231d; --muted: #5a675e; --line: #dce4d9;
+  --accent: #3f6f3d; --accent-ink: #ffffff; --accent-soft: #e1ebde;
+  --over: #b03e2c; --over-soft: #f7e3de; --back: #2a6a8a;
+  --hero-bg: #3f6f3d; --hero-ink: #ffffff; --hero-track: rgba(255,255,255,.28); --hero-fill: #ffffff; --hero-over-bg: #a23a29;
   --display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #131915; --surface: #1b231e; --ink: #e5ece6; --muted: #9baba0; --line: #2b362f;
-    --accent: #8dbf87; --accent-ink: #0f1f0e; --accent-soft: #24362a;
-    --over: #f08b75; --over-soft: #3b231e; --back: #7cc0e0; color-scheme: dark;
+    --bg: #111613; --surface: #1a221d; --ink: #e6ede7; --muted: #9aaa9f; --line: #2a352e;
+    --accent: #8fc389; --accent-ink: #0e1e0d; --accent-soft: #233429;
+    --over: #f08b75; --over-soft: #3b231e; --back: #7cc0e0;
+    --hero-bg: #24402a; --hero-ink: #eef5ee; --hero-track: rgba(255,255,255,.16); --hero-fill: #9fd199; --hero-over-bg: #5a2a22;
+    color-scheme: dark;
   }
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45; }
-.wrap { max-width: 760px; margin: 0 auto; padding-top: calc(20px + env(safe-area-inset-top, 0px)); padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; }
-h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
-h1 { font-size: 1.5rem; }
-h2 { font-size: 1.15rem; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.4; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; }
+h2 { font-family: var(--display); font-size: 1.15rem; letter-spacing: -0.01em; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .num { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
-.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.col { max-width: 560px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
 
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.monthnav { display: flex; align-items: center; gap: 4px; }
-.monthnav span { min-width: 9.5em; text-align: center; font-weight: 600; }
-button { font: inherit; color: inherit; cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.icon { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; width: 36px; height: 36px; font-size: 1.1rem; line-height: 1; }
+/* month header */
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: env(safe-area-inset-top, 0px); }
+.monthnav { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+.arrow { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 1.6rem; line-height: 1; }
+.arrow:active, #monthLabel:active { background: var(--accent-soft); }
+#monthLabel { border: 0; background: transparent; border-radius: 12px; min-height: 44px; padding: 0 14px; font-family: var(--display); font-weight: 700; font-size: 1.3rem; letter-spacing: -0.01em; }
 
-.summary { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
-.summary .big { font-family: var(--display); font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
-.summary .row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.bar { height: 8px; background: var(--accent-soft); border-radius: 99px; overflow: hidden; }
+main { padding-top: 4px; padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
+.view { display: flex; flex-direction: column; gap: 18px; }
+.notice { background: var(--over-soft); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+
+/* the one loud block */
+.hero { background: var(--hero-bg); color: var(--hero-ink); border-radius: 22px; padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.hero.over { background: var(--hero-over-bg); }
+.hero .what { font-weight: 500; }
+.hero .big { font-family: var(--display); font-weight: 700; font-size: clamp(2.5rem, 13vw, 3.4rem); line-height: 0.95; letter-spacing: -0.03em; }
+.hero .bar { height: 10px; margin: 4px 0 0; background: var(--hero-track); }
+.hero .bar > i { background: var(--hero-fill); }
+.heroRow { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; }
+
+.bar { height: 6px; margin: 8px 0 6px; background: var(--accent-soft); border-radius: 99px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .bar.over { background: var(--over-soft); }
 .bar.over > i { background: var(--over); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; font-size: 0.85rem; }
-.chip b { font-weight: 600; margin-left: 4px; }
 
-form.add { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-form.add h2, form.add .full { grid-column: 1 / -1; }
-.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.field > span { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
-input, select { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-width: 0; }
-input[type="date"] { min-height: 42px; }
-.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
-.check input { width: 18px; height: 18px; }
-.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 18px; font-weight: 600; }
-.primary:disabled { opacity: 0.6; cursor: default; }
-.ghost { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; }
-.msg { font-size: 0.9rem; }
-.msg.err { color: var(--over); }
-.msg.ok { color: var(--accent); }
+/* quiet rows */
+.rows { list-style: none; margin: 0; padding: 0; }
+#catList { margin-top: -12px; }
+.rows li + li { border-top: 1px solid var(--line); }
+.rowbtn { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 13px 8px; min-height: 56px; text-align: left; background: transparent; border: 0; border-radius: 12px; }
+.rowbtn:active { background: var(--accent-soft); }
+.pair { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pair > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.pair > :last-child { white-space: nowrap; text-align: right; }
+.strong { font-weight: 600; }
+.sub { font-size: 0.86rem; color: var(--muted); }
+.over-text { color: var(--over); }
+.back-text { color: var(--back); }
+.day { display: flex; justify-content: space-between; font-family: var(--body); font-size: 0.86rem; font-weight: 600; color: var(--muted); padding-top: 6px; margin-bottom: -12px; }
+.empty { color: var(--muted); padding: 28px 0; margin: 0; text-align: center; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 6px 12px; font-size: 0.86rem; }
+.pill b { font-weight: 600; margin-left: 6px; }
+button.pill { min-height: 44px; padding: 0 16px; font-size: 0.95rem; font-weight: 600; border-color: var(--accent); color: var(--accent); }
 
-section { display: flex; flex-direction: column; gap: 10px; }
-.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: 9px 12px; text-align: right; white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; white-space: normal; }
-thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
-tbody tr + tr td { border-top: 1px solid var(--line); }
-td .bar { height: 4px; margin-top: 6px; max-width: 220px; }
-td.over { color: var(--over); font-weight: 600; }
-tfoot td { border-top: 2px solid var(--line); font-weight: 600; }
-.extra { font-size: 0.78rem; color: var(--muted); }
+/* bottom dock */
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; pointer-events: none; }
+.fabwrap { display: flex; justify-content: flex-end; padding-bottom: 12px; }
+.fab { pointer-events: auto; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 28px; background: var(--accent); color: var(--accent-ink); font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(20, 40, 20, 0.28); }
+.fab:active { transform: scale(0.97); }
+.fab svg, .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tabs { pointer-events: auto; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tabs .col { display: grid; grid-template-columns: repeat(3, 1fr); }
+.tabs button { height: 58px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.tabs button[aria-current="page"] { color: var(--accent); }
 
-ul.list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-ul.list li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; }
-ul.list li + li { border-top: 1px solid var(--line); }
-.what { flex: 1; min-width: 0; }
-.what .note { font-weight: 500; overflow-wrap: anywhere; }
-.what .meta { font-size: 0.82rem; color: var(--muted); }
-.amt { font-weight: 600; white-space: nowrap; }
-.amt.back { color: var(--back); }
-.rowbtns { display: flex; gap: 4px; }
-.rowbtns button { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 0.8rem; }
-.danger { border-color: var(--over) !important; color: var(--over) !important; }
-.empty { padding: 18px; text-align: center; color: var(--muted); }
+.toast { position: fixed; z-index: 9; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); border-radius: 14px; padding: 4px 6px 4px 16px; min-height: 48px; display: flex; align-items: center; gap: 8px; font-weight: 500; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
+.toast span { padding: 8px 10px 8px 0; }
+.toast button { border: 0; background: transparent; color: inherit; font-weight: 700; text-decoration: underline; min-height: 44px; padding: 0 12px; }
 
-details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
-summary { font-family: var(--display); font-weight: 600; font-size: 1.1rem; cursor: pointer; }
-.setup { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.setrow { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em auto; gap: 8px; align-items: center; }
-.setrow.m { grid-template-columns: minmax(0, 1fr) auto; }
-.setrow button { background: transparent; border: 1px solid var(--line); border-radius: 8px; width: 38px; height: 38px; }
-.total { display: flex; justify-content: space-between; font-weight: 600; padding-top: 6px; border-top: 1px solid var(--line); }
-.notice { background: var(--over-soft); color: var(--ink); border-radius: 10px; padding: 12px 14px; margin: 0; }
-@media (max-width: 420px) {
-  form.add { grid-template-columns: minmax(0, 1fr); }
-  .summary .big { font-size: 1.9rem; }
-  table { font-size: 0.82rem; }
-  th, td { padding: 8px 6px; }
-  th:first-child, td:first-child { padding-left: 10px; }
-  th:last-child, td:last-child { padding-right: 10px; }
-  ul.list li { flex-wrap: wrap; row-gap: 6px; }
-  .rowbtns { flex-basis: 100%; justify-content: flex-end; }
-}
-@media (prefers-reduced-motion: no-preference) { .bar > i { transition: width 0.3s ease; } }
+/* add / edit screen */
+.formHead { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: env(safe-area-inset-top, 0px); }
+.formHead .col { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 56px; }
+.formHead h2 { font-size: 1.15rem; }
+.textbtn { justify-self: start; border: 0; background: transparent; color: var(--accent); font-weight: 600; min-height: 44px; padding: 0 12px; margin-left: -12px; border-radius: 10px; }
+.textbtn:active { background: var(--accent-soft); }
+form.col { display: flex; flex-direction: column; gap: 22px; padding-top: 8px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--accent-soft); border-radius: 14px; padding: 4px; }
+.seg label, .chip { position: relative; }
+.seg span { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 10px; font-weight: 600; font-size: 0.95rem; color: var(--muted); }
+.seg input:checked + span { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+.amount { display: flex; align-items: baseline; gap: 6px; border-bottom: 2px solid var(--line); padding-bottom: 6px; font-family: var(--display); font-weight: 700; }
+.amount:focus-within { border-color: var(--accent); }
+.amount span { font-size: 2rem; color: var(--muted); }
+.amount input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; font-size: 3rem; letter-spacing: -0.02em; outline: none; }
+.amount input::placeholder { color: var(--line); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend, .field > span { padding: 0; margin-bottom: 8px; display: block; font-weight: 600; font-size: 0.95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); font-size: 0.95rem; font-weight: 500; }
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.chip input:focus-visible + span, .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field { display: block; min-width: 0; }
+.text { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 16px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.primary, .secondary { width: 100%; min-height: 52px; border-radius: 14px; font-weight: 600; }
+.primary { border: 0; background: var(--accent); color: var(--accent-ink); }
+.secondary { border: 1px solid var(--line); background: var(--surface); }
+.secondary.danger { color: var(--over); border-color: var(--over); background: transparent; }
+.primary:active, .secondary:active { opacity: 0.85; }
+.msg { margin: 0; font-size: 0.95rem; min-height: 1.3em; }
+.msg.err { color: var(--over); font-weight: 500; }
+.msg.ok { color: var(--accent); font-weight: 500; }
+
+/* setup */
+.setrow { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em 44px; gap: 8px; align-items: center; }
+.setrow.m { grid-template-columns: minmax(0, 1fr) 44px; }
+.setrow .x { width: 44px; height: 48px; border: 0; background: transparent; border-radius: 12px; font-size: 1.3rem; color: var(--muted); }
+.setrow .x:active { background: var(--over-soft); color: var(--over); }
+.totalrow { display: flex; justify-content: space-between; font-weight: 600; padding: 12px 0 0; border-top: 1px solid var(--line); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
+@media (prefers-reduced-motion: no-preference) { .bar > i { transition: width 0.3s ease; } .fab { transition: transform 0.1s ease; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Daily Spending</h1>
-    <div class="monthnav">
-      <button class="icon" id="prev" type="button" aria-label="Previous month">‹</button>
-      <span id="monthLabel"></span>
-      <button class="icon" id="next" type="button" aria-label="Next month">›</button>
+
+<div id="app">
+  <header class="top">
+    <div class="col monthnav">
+      <h1 class="sr">Daily Spending</h1>
+      <button class="arrow" id="prev" type="button" aria-label="Previous month">‹</button>
+      <button id="monthLabel" type="button" title="Go to this month"></button>
+      <button class="arrow" id="next" type="button" aria-label="Next month">›</button>
     </div>
   </header>
 
-  <p class="notice" id="notice" hidden></p>
+  <main class="col">
+    <p class="notice" id="notice" hidden></p>
 
-  <div class="summary">
-    <div class="row">
-      <div>
-        <div class="label">Spent this month</div>
-        <div class="big num" id="spent">$0.00</div>
+    <section class="view" id="view-overview">
+      <div class="hero" id="hero">
+        <div class="what" id="heroLabel">Left to spend</div>
+        <div class="big num" id="heroNum">$0.00</div>
+        <div class="bar"><i id="heroBar" style="width:0%"></i></div>
+        <div class="heroRow num"><span id="heroSpent"></span><span id="heroBudget"></span></div>
       </div>
-      <div style="text-align:right">
-        <div class="label">Left</div>
-        <div class="big num" id="left">$0.00</div>
+      <h2>Categories</h2>
+      <ul class="rows" id="catList"></ul>
+    </section>
+
+    <section class="view" id="view-expenses" hidden>
+      <div class="pair" style="align-items:center">
+        <h2 id="expTitle">Expenses</h2>
+        <button class="pill" id="clearFilter" type="button" hidden>Show all</button>
       </div>
+      <div class="pills num" id="byMethod"></div>
+      <div class="view" id="days"></div>
+    </section>
+
+    <section class="view" id="view-setup" hidden>
+      <h2>Monthly budget</h2>
+      <p class="muted" style="margin:-10px 0 0">How much to spend in each category per month. Renaming a category keeps old expenses under the old name.</p>
+      <div class="stack" id="catRows"></div>
+      <button class="secondary" type="button" id="addCat">Add category</button>
+      <div class="totalrow num"><span>Total per month</span><span id="draftTotal">$0.00</span></div>
+      <h2 style="margin-top:10px">Cards and payment methods</h2>
+      <div class="stack" id="methodRows"></div>
+      <button class="secondary" type="button" id="addMethod">Add payment method</button>
+      <button class="primary" type="button" id="saveSetup">Save setup</button>
+      <p class="msg" id="setupMsg" role="status"></p>
+      <hr>
+      <h2>Backup</h2>
+      <p class="muted" style="margin:-10px 0 0">Everything is saved on this phone only. Save a backup now and then (to Files, email, or Drive) so nothing is lost if the phone is replaced or the browser is cleared.</p>
+      <button class="secondary" type="button" id="exportBtn">Save a backup</button>
+      <label class="secondary" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restore from a backup<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      <p class="msg" id="backupMsg" role="status"></p>
+      <button class="secondary danger" type="button" id="confirmRestore" hidden>Replace my data with this backup</button>
+    </section>
+  </main>
+
+  <div class="dock">
+    <div class="col fabwrap">
+      <button class="fab" id="fab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add expense</button>
     </div>
-    <div class="bar" id="totalBar"><i style="width:0%"></i></div>
-    <div class="muted num" id="ofBudget"></div>
-    <div class="chips" id="byMethod"></div>
+    <nav class="tabs" aria-label="Sections">
+      <div class="col">
+        <button type="button" id="tab-overview" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Overview</button>
+        <button type="button" id="tab-expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>Expenses</button>
+        <button type="button" id="tab-setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Setup</button>
+      </div>
+    </nav>
   </div>
+</div>
 
-  <form class="add" id="addForm" autocomplete="off">
-    <h2 id="formTitle">Add an expense</h2>
-    <label class="field"><span>Amount</span><input id="amount" inputmode="decimal" placeholder="0.00" required></label>
-    <label class="field"><span>Date</span><input id="date" type="date" required></label>
-    <label class="field"><span>Category</span><select id="category" required></select></label>
-    <label class="field"><span>Paid with</span><select id="method" required></select></label>
-    <label class="field full"><span>Notes</span><input id="note" placeholder="What was it? e.g. trader joes, netflix"></label>
-    <label class="check full"><input type="checkbox" id="refund"> Money back (refund or someone paid me back)</label>
-    <div class="actions full">
-      <button class="primary" id="saveBtn" type="submit">Add expense</button>
-      <button class="ghost" id="cancelEdit" type="button" hidden>Cancel</button>
-      <span class="msg" id="formMsg" role="status"></span>
+<div id="formView" hidden>
+  <div class="formHead">
+    <div class="col">
+      <button class="textbtn" id="cancelBtn" type="button">Cancel</button>
+      <h2 id="formTitle" tabindex="-1">Add expense</h2>
+      <span></span>
+    </div>
+  </div>
+  <form class="col" id="addForm" autocomplete="off" novalidate>
+    <div class="seg" role="radiogroup" aria-label="Type">
+      <label><input class="sr" type="radio" name="kind" id="kindOut" checked><span>Expense</span></label>
+      <label><input class="sr" type="radio" name="kind" id="kindIn"><span>Money back</span></label>
+    </div>
+    <label class="amount"><span aria-hidden="true">$</span><input id="amount" inputmode="decimal" enterkeyhint="done" placeholder="0.00" aria-label="Amount in dollars"></label>
+    <fieldset><legend>Category</legend><div class="chips" id="catChips"></div></fieldset>
+    <fieldset><legend>Paid with</legend><div class="chips" id="methodChips"></div></fieldset>
+    <label class="field"><span>Note</span><input class="text" id="note" enterkeyhint="done" maxlength="200" placeholder="What was it? e.g. trader joes"></label>
+    <label class="field"><span>Date</span><input class="text" id="date" type="date"></label>
+    <div class="stack">
+      <p class="msg" id="formMsg" role="alert"></p>
+      <button class="primary" id="saveBtn" type="submit">Save</button>
+      <button class="secondary" id="saveMore" type="button">Save and add another</button>
+      <button class="secondary danger" id="deleteBtn" type="button" hidden>Delete this expense</button>
     </div>
   </form>
-
-  <section>
-    <h2>Budget by category</h2>
-    <div class="tablewrap">
-      <table class="num">
-        <thead><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Left</th></tr></thead>
-        <tbody id="catBody"></tbody>
-        <tfoot><tr><td>Total</td><td id="tBudget"></td><td id="tSpent"></td><td id="tLeft"></td></tr></tfoot>
-      </table>
-    </div>
-  </section>
-
-  <section>
-    <h2 id="listTitle">Expenses</h2>
-    <ul class="list" id="list"></ul>
-  </section>
-
-  <details id="setupBox">
-    <summary>Budget setup</summary>
-    <div class="setup">
-      <p class="muted" style="margin:0">Set how much to spend in each category per month. The total is the monthly budget. Renaming a category keeps old expenses under the old name.</p>
-      <div class="label">Categories</div>
-      <div id="catRows" class="setup" style="margin:0"></div>
-      <div><button class="ghost" type="button" id="addCat">Add category</button></div>
-      <div class="total num"><span>Monthly budget</span><span id="draftTotal">$0.00</span></div>
-      <div class="label" style="margin-top:8px">Cards and payment methods</div>
-      <div id="methodRows" class="setup" style="margin:0"></div>
-      <div><button class="ghost" type="button" id="addMethod">Add payment method</button></div>
-      <div class="actions" style="margin-top:6px">
-        <button class="primary" type="button" id="saveSetup">Save setup</button>
-        <span class="msg" id="setupMsg" role="status"></span>
-      </div>
-    </div>
-  </details>
-
-  <details id="backupBox">
-    <summary>Backup</summary>
-    <div class="setup">
-      <p class="muted" style="margin:0">Everything is saved on this device only. Save a backup now and then (to Files, email, or Drive) so nothing is lost if the phone is replaced or the browser is cleared.</p>
-      <div class="actions">
-        <button class="primary" type="button" id="exportBtn">Save a backup</button>
-        <label class="ghost" style="cursor:pointer">Restore from a backup<input type="file" id="importFile" accept=".json,application/json" hidden></label>
-      </div>
-      <div class="actions">
-        <span class="msg" id="backupMsg" role="status"></span>
-        <button class="ghost danger" type="button" id="confirmRestore" hidden>Replace my data with this backup</button>
-      </div>
-    </div>
-  </details>
 </div>
+
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 const KEY = "daily-spending-v1";
-// Her budget from the spreadsheet she used before; editable in Budget setup.
+// Her budget from the spreadsheet she used before; editable in Setup.
 const DEFAULT_SETUP = {
   categories: [
     { name: "Groceries", budget: 325 }, { name: "Rent", budget: 1050 }, { name: "Gas", budget: 200 },
@@ -233,12 +272,20 @@ const $ = (id) => document.getElementById(id);
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const fmt = (n) => money.format(n);
 const cents = (n) => Math.round(Number(n) * 100);
+const pct = (spent, budget) => budget > 0 ? Math.min(100, Math.max(0, spent / budget * 100)) : (spent > 0 ? 100 : 0);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-function todayISO() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function isoLocal(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function todayISO() { return isoLocal(new Date()); }
 function shiftMonth(m, delta) { const [y, mo] = m.split("-").map(Number); const d = new Date(y, mo - 1 + delta, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
-function monthName(m) { const [y, mo] = m.split("-").map(Number); return new Date(y, mo - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" }); }
-function shortDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleString("en-US", { month: "short", day: "numeric" }); }
+function monthName(m, opts) { const [y, mo] = m.split("-").map(Number); return new Date(y, mo - 1, 1).toLocaleString("en-US", opts || { month: "long", year: "numeric" }); }
+function dayLabel(iso) {
+  const now = new Date();
+  if (iso === isoLocal(now)) return "Today";
+  if (iso === isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return "Yesterday";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
 
 // "$1,234.50", "-12", "12.3" -> cents, or null when it isn't a usable amount
 function parseAmount(text) {
@@ -265,6 +312,16 @@ function el(tag, props, ...kids) {
 function notice(text) { $("notice").textContent = text || ""; $("notice").hidden = !text; }
 function msg(id, text, kind) { const m = $(id); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
 
+let toastTimer;
+function toast(text, undo) {
+  const t = $("toast");
+  t.replaceChildren(el("span", { textContent: text }));
+  if (undo) t.append(el("button", { type: "button", textContent: "Undo", onclick: () => { t.hidden = true; undo(); } }));
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 7000 : 2500);
+}
+
 /* ---------- storage (this device only) ---------- */
 function load() {
   let raw = null;
@@ -285,145 +342,159 @@ function save() {
 
 let state = load();
 let month = todayISO().slice(0, 7);
-let editing = null;
+let filter = null;  // category name shown on the Expenses tab, or null for all
+let editing = null; // expense open in the form
 let draft = { categories: [], methods: [] };
 navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear our data under storage pressure
 
 /* ---------- rendering ---------- */
-function fillSelect(sel, names, extra) {
-  const keep = sel.value;
-  const all = names.slice();
-  if (extra && !all.includes(extra)) all.push(extra);
-  sel.replaceChildren(el("option", { value: "", textContent: all.length ? "Choose…" : "Add some in Budget setup", disabled: true }), ...all.map(n => el("option", { value: n, textContent: n })));
-  sel.value = all.includes(keep) ? keep : "";
-}
-
 function render() {
   $("monthLabel").textContent = monthName(month);
-  $("listTitle").textContent = "Expenses in " + monthName(month).split(" ")[0];
-
   const cats = state.setup.categories;
-  const methods = state.setup.methods;
-  const expenses = state.expenses.filter(x => x.date.slice(0, 7) === month);
-  const spentBy = new Map(), byMethod = new Map();
+  const exps = state.expenses.filter(x => x.date.slice(0, 7) === month);
+  const spentBy = new Map();
   let total = 0;
-  for (const x of expenses) {
-    const c = cents(x.amount);
-    total += c;
-    spentBy.set(x.category, (spentBy.get(x.category) || 0) + c);
-    byMethod.set(x.method, (byMethod.get(x.method) || 0) + c);
-  }
+  for (const x of exps) { const c = cents(x.amount); total += c; spentBy.set(x.category, (spentBy.get(x.category) || 0) + c); }
   const budget = cats.reduce((s, c) => s + cents(c.budget), 0);
   const left = budget - total;
 
-  $("spent").textContent = fmt(total / 100);
-  $("left").textContent = fmt(left / 100);
-  $("left").style.color = left < 0 ? "var(--over)" : "";
-  $("ofBudget").textContent = "of " + fmt(budget / 100) + " monthly budget";
-  const tb = $("totalBar");
-  tb.classList.toggle("over", left < 0);
-  tb.firstElementChild.style.width = (budget > 0 ? Math.min(100, Math.max(0, total / budget * 100)) : (total > 0 ? 100 : 0)) + "%";
-  const methodNames = [...methods, ...[...byMethod.keys()].filter(m => !methods.includes(m))];
-  $("byMethod").replaceChildren(...methodNames.filter(m => byMethod.get(m)).map(m => el("span", { class: "chip num" }, m, el("b", { textContent: fmt(byMethod.get(m) / 100) }))));
+  $("hero").classList.toggle("over", left < 0);
+  $("heroLabel").textContent = (left < 0 ? "Over budget in " : "Left to spend in ") + monthName(month, { month: "long" });
+  $("heroNum").textContent = fmt(Math.abs(left) / 100);
+  $("heroBar").style.width = pct(total, budget) + "%";
+  $("heroSpent").textContent = fmt(total / 100) + " spent";
+  $("heroBudget").textContent = "of " + fmt(budget / 100);
 
   // budget categories first, then anything spent under a name no longer in the budget
-  const rows = cats.map(c => ({ name: c.name, budget: cents(c.budget), extra: false }));
-  for (const name of spentBy.keys()) if (!rows.some(r => r.name === name)) rows.push({ name, budget: 0, extra: true });
-  $("catBody").replaceChildren(...(rows.length ? rows.map(r => {
+  const rows = cats.map(c => ({ name: c.name, budget: cents(c.budget) }));
+  for (const name of spentBy.keys()) if (!rows.some(r => r.name === name)) rows.push({ name, budget: 0 });
+  $("catList").replaceChildren(...(rows.length ? rows.map(r => {
     const s = spentBy.get(r.name) || 0, l = r.budget - s, over = l < 0;
-    const pct = r.budget > 0 ? Math.min(100, Math.max(0, s / r.budget * 100)) : (s > 0 ? 100 : 0);
-    return el("tr", null,
-      el("td", null, r.name, r.extra ? el("div", { class: "extra", textContent: "not in budget" }) : null,
-        el("div", { class: "bar" + (over ? " over" : "") }, el("i", { style: "width:" + pct + "%" }))),
-      el("td", { textContent: fmt(r.budget / 100) }),
-      el("td", { textContent: fmt(s / 100) }),
-      el("td", { class: over ? "over" : "", textContent: fmt(l / 100) }));
-  }) : [el("tr", null, el("td", { colSpan: 4, class: "empty", textContent: "No categories yet. Open Budget setup below to add them." }))]));
-  $("tBudget").textContent = fmt(budget / 100);
-  $("tSpent").textContent = fmt(total / 100);
-  $("tLeft").textContent = fmt(left / 100);
-  $("tLeft").className = left < 0 ? "over" : "";
+    return el("li", null, el("button", { type: "button", class: "rowbtn", onclick: () => { filter = r.name; render(); showTab("expenses"); } },
+      el("div", { class: "pair" },
+        el("span", { class: "strong", textContent: r.name }),
+        el("span", { class: "strong num" + (over ? " over-text" : ""), textContent: over ? fmt(-l / 100) + " over" : r.budget > 0 ? fmt(l / 100) + " left" : "" })),
+      el("div", { class: "bar" + (over ? " over" : "") }, el("i", { style: "width:" + pct(s, r.budget) + "%" })),
+      el("div", { class: "sub num", textContent: r.budget > 0 ? fmt(s / 100) + " of " + fmt(r.budget / 100) : s ? fmt(s / 100) + " spent, no budget set" : "No budget set" })));
+  }) : [el("li", { class: "empty", textContent: "No categories yet. Add them in Setup." })]));
 
-  const sorted = expenses.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.created || "").localeCompare(a.created || ""));
-  $("list").replaceChildren(...(sorted.length ? sorted.map(x => {
-    const back = x.amount < 0;
-    return el("li", null,
-      el("div", { class: "what" },
-        el("div", { class: "note", textContent: x.note || x.category }),
-        el("div", { class: "meta", textContent: [shortDate(x.date), x.note ? x.category : null, x.method].filter(Boolean).join(" · ") })),
-      el("div", { class: "amt num" + (back ? " back" : ""), textContent: back ? "+" + fmt(-x.amount) + " back" : fmt(x.amount) }),
-      el("div", { class: "rowbtns" },
-        el("button", { type: "button", textContent: "Edit", onclick: () => startEdit(x) }),
-        deleteButton(x)));
-  }) : [el("li", { class: "empty", textContent: "Nothing logged for " + monthName(month) + " yet." })]));
-
-  fillSelect($("category"), cats.map(c => c.name), editing?.category);
-  fillSelect($("method"), methods, editing?.method);
+  // expenses tab
+  const shown = (filter ? exps.filter(x => x.category === filter) : exps)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.created || "").localeCompare(a.created || ""));
+  $("expTitle").textContent = filter || "All expenses";
+  $("clearFilter").hidden = !filter;
+  const byMethod = new Map();
+  for (const x of shown) byMethod.set(x.method, (byMethod.get(x.method) || 0) + cents(x.amount));
+  $("byMethod").replaceChildren(...[...byMethod].filter(([, c]) => c).map(([m, c]) => el("span", { class: "pill" }, m, el("b", { textContent: fmt(c / 100) }))));
+  const groups = new Map();
+  for (const x of shown) { if (!groups.has(x.date)) groups.set(x.date, []); groups.get(x.date).push(x); }
+  $("days").replaceChildren(...(shown.length ? [...groups].flatMap(([date, items]) => [
+    el("h3", { class: "day num" }, el("span", { textContent: dayLabel(date) }), el("span", { textContent: fmt(items.reduce((s, x) => s + cents(x.amount), 0) / 100) })),
+    el("ul", { class: "rows" }, ...items.map(x => {
+      const back = x.amount < 0;
+      return el("li", null, el("button", { type: "button", class: "rowbtn", onclick: () => openForm(x) },
+        el("div", { class: "pair" },
+          el("span", { class: "strong", textContent: x.note || x.category }),
+          el("span", { class: "strong num" + (back ? " back-text" : ""), textContent: back ? "+" + fmt(-x.amount) + " back" : fmt(x.amount) })),
+        el("div", { class: "pair sub" }, el("span", { textContent: x.note ? x.category : "" }), el("span", { textContent: x.method }))));
+    })),
+  ]) : [el("p", { class: "empty", textContent: "Nothing logged" + (filter ? " under " + filter : "") + " for " + monthName(month) + " yet. Tap Add expense to log something." })]));
 }
 
-function deleteButton(x) {
-  let armed = false, t;
-  const b = el("button", { type: "button", textContent: "Delete", onclick: () => {
-    if (!armed) { armed = true; b.textContent = "Tap to confirm"; b.classList.add("danger"); t = setTimeout(() => { armed = false; b.textContent = "Delete"; b.classList.remove("danger"); }, 4000); return; }
-    clearTimeout(t);
-    state.expenses = state.expenses.filter(e => e.id !== x.id);
-    if (editing?.id === x.id) stopEdit();
-    save(); render();
-    msg("formMsg", "Deleted.", "ok");
-  } });
-  return b;
+function showTab(t) {
+  for (const n of ["overview", "expenses", "setup"]) {
+    $("view-" + n).hidden = n !== t;
+    n === t ? $("tab-" + n).setAttribute("aria-current", "page") : $("tab-" + n).removeAttribute("aria-current");
+  }
+  $("fab").hidden = t === "setup";
+  scrollTo(0, 0);
 }
+$("tab-overview").onclick = () => showTab("overview");
+$("tab-expenses").onclick = () => { filter = null; render(); showTab("expenses"); };
+$("tab-setup").onclick = () => showTab("setup");
+$("clearFilter").onclick = () => { filter = null; render(); };
+$("prev").onclick = () => { month = shiftMonth(month, -1); render(); };
+$("next").onclick = () => { month = shiftMonth(month, 1); render(); };
+$("monthLabel").onclick = () => { month = todayISO().slice(0, 7); render(); };
 
-/* ---------- add / edit ---------- */
-function startEdit(x) {
-  editing = x;
-  render();
-  $("amount").value = (Math.abs(cents(x.amount)) / 100).toFixed(2);
-  $("refund").checked = x.amount < 0;
-  $("date").value = x.date;
-  $("category").value = x.category;
-  $("method").value = x.method;
-  $("note").value = x.note || "";
-  $("formTitle").textContent = "Edit expense";
-  $("saveBtn").textContent = "Save changes";
-  $("cancelEdit").hidden = false;
+/* ---------- add / edit screen ---------- */
+function chips(box, name, values, selected) {
+  box.replaceChildren(...(values.length
+    ? values.map(v => el("label", { class: "chip" }, el("input", { class: "sr", type: "radio", name, value: v, checked: v === selected }), el("span", { textContent: v })))
+    : [el("span", { class: "muted", textContent: "None yet. Add some in Setup." })]));
+}
+const picked = (name) => document.querySelector('input[name="' + name + '"]:checked')?.value || "";
+const lastMethod = () => state.expenses.reduce((a, b) => !a || (b.created || "") > (a.created || "") ? b : a, null)?.method || "";
+
+let returnScroll = 0;
+function openForm(x, presetCategory) {
+  editing = x || null;
+  const cats = state.setup.categories.map(c => c.name), methods = state.setup.methods;
+  const cat = x ? x.category : presetCategory || "";
+  const method = x ? x.method : lastMethod(); // new expenses start on the card she used last
+  chips($("catChips"), "cat", cat && !cats.includes(cat) ? [...cats, cat] : cats, cat);
+  chips($("methodChips"), "method", x && !methods.includes(method) ? [...methods, method] : methods, method);
+  $("kindIn").checked = !!x && x.amount < 0;
+  $("kindOut").checked = !$("kindIn").checked;
+  $("amount").value = x ? (Math.abs(cents(x.amount)) / 100).toFixed(2) : "";
+  $("note").value = x ? x.note || "" : "";
+  $("date").value = x ? x.date : todayISO();
+  $("formTitle").textContent = x ? "Edit expense" : "Add expense";
+  $("saveBtn").textContent = x ? "Save changes" : "Save";
+  $("saveMore").hidden = !!x;
+  $("deleteBtn").hidden = !x;
   msg("formMsg", "");
-  $("addForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  returnScroll = scrollY;
+  $("app").hidden = true;
+  $("formView").hidden = false;
+  scrollTo(0, 0);
+  history.pushState({ form: true }, ""); // so the phone's back button or swipe closes the form
+  (x ? $("formTitle") : $("amount")).focus();
 }
-function stopEdit() {
+function hideForm() {
+  if ($("formView").hidden) return;
   editing = null;
-  $("formTitle").textContent = "Add an expense";
-  $("saveBtn").textContent = "Add expense";
-  $("cancelEdit").hidden = true;
-  $("amount").value = ""; $("note").value = ""; $("refund").checked = false;
-  render();
+  $("formView").hidden = true;
+  $("app").hidden = false;
+  scrollTo(0, returnScroll);
 }
-$("cancelEdit").onclick = () => { stopEdit(); msg("formMsg", ""); };
+function closeForm() { hideForm(); if (history.state?.form) history.back(); }
+addEventListener("popstate", hideForm);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("formView").hidden) closeForm(); });
+$("cancelBtn").onclick = closeForm;
+$("fab").onclick = () => openForm(null, filter);
 
-$("addForm").addEventListener("submit", (e) => {
-  e.preventDefault();
+function saveExpense(another) {
   let c = parseAmount($("amount").value);
-  if (c === null) { msg("formMsg", "Enter an amount like 12.50.", "err"); $("amount").focus(); return; }
-  if (!$("category").value) { msg("formMsg", "Pick a category.", "err"); return; }
-  if (!$("method").value) { msg("formMsg", "Pick what it was paid with.", "err"); return; }
-  const date = $("date").value;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { msg("formMsg", "Pick a date.", "err"); return; }
-  c = Math.abs(c) * ($("refund").checked || c < 0 ? -1 : 1);
-  const item = {
-    id: editing?.id || newId(), date, amount: c / 100,
-    category: $("category").value, method: $("method").value,
-    note: $("note").value.trim().slice(0, 200),
-    created: editing?.created || new Date().toISOString(),
-  };
-  const wasEdit = !!editing;
-  state.expenses = wasEdit ? state.expenses.map(x => x.id === item.id ? item : x) : [...state.expenses, item];
-  if (!save()) return;
-  stopEdit();
-  msg("formMsg", (wasEdit ? "Saved" : "Added") + (item.date.slice(0, 7) !== month ? " to " + monthName(item.date.slice(0, 7)) : "") + ".", "ok");
-  $("amount").focus();
-});
+  if (c === null) { msg("formMsg", "Enter an amount, like 12.50.", "err"); $("amount").focus(); return; }
+  const category = picked("cat"), method = picked("method"), date = $("date").value;
+  if (!category) return msg("formMsg", "Pick a category.", "err");
+  if (!method) return msg("formMsg", "Pick what it was paid with.", "err");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return msg("formMsg", "Pick a date.", "err");
+  c = Math.abs(c) * ($("kindIn").checked || c < 0 ? -1 : 1);
+  const item = { id: editing?.id || newId(), date, amount: c / 100, category, method, note: $("note").value.trim().slice(0, 200), created: editing?.created || new Date().toISOString() };
+  const wasEdit = !!editing, before = state.expenses;
+  state.expenses = wasEdit ? before.map(x => x.id === item.id ? item : x) : [...before, item];
+  if (!save()) { state.expenses = before; return msg("formMsg", "Couldn't save on this phone. Nothing was added.", "err"); }
+  render();
+  const said = (wasEdit ? "Saved " : "Added ") + fmt(Math.abs(item.amount)) + (item.date.slice(0, 7) !== month ? " to " + monthName(item.date.slice(0, 7)) : "");
+  if (another) {
+    // keep the date, category and card: she usually logs a run of charges from one statement
+    $("amount").value = ""; $("note").value = ""; msg("formMsg", "");
+    scrollTo(0, 0); $("amount").focus();
+  } else closeForm();
+  toast(said);
+}
+$("addForm").addEventListener("submit", (e) => { e.preventDefault(); saveExpense(false); });
+$("saveMore").onclick = () => saveExpense(true);
+$("deleteBtn").onclick = () => {
+  const x = editing;
+  state.expenses = state.expenses.filter(e => e.id !== x.id);
+  save(); render(); closeForm();
+  toast("Deleted " + (x.note || x.category), () => { state.expenses = [...state.expenses, x]; save(); render(); });
+};
 
-/* ---------- setup editor ---------- */
+/* ---------- setup ---------- */
 function loadDraft() {
   draft = { categories: state.setup.categories.map(c => ({ name: c.name, budget: c.budget })), methods: state.setup.methods.slice() };
   renderSetup();
@@ -431,12 +502,12 @@ function loadDraft() {
 function updateDraftTotal() { $("draftTotal").textContent = fmt(draft.categories.reduce((s, c) => s + (cents(c.budget) || 0), 0) / 100); }
 function renderSetup() {
   $("catRows").replaceChildren(...draft.categories.map((c, i) => el("div", { class: "setrow" },
-    el("input", { id: "cat-name-" + i, value: c.name, placeholder: "Category name", ariaLabel: "Category name", oninput: (e) => { c.name = e.target.value; } }),
-    el("input", { id: "cat-amt-" + i, value: c.budget, inputMode: "decimal", placeholder: "0", ariaLabel: "Monthly amount for " + (c.name || "category"), class: "num", oninput: (e) => { c.budget = e.target.value; updateDraftTotal(); } }),
-    el("button", { type: "button", textContent: "×", ariaLabel: "Remove " + (c.name || "category"), onclick: () => { draft.categories.splice(i, 1); renderSetup(); } }))));
+    el("input", { class: "text", id: "cat-name-" + i, value: c.name, placeholder: "Category name", ariaLabel: "Category name", oninput: (e) => { c.name = e.target.value; } }),
+    el("input", { class: "text num", id: "cat-amt-" + i, value: c.budget, inputMode: "decimal", placeholder: "0", ariaLabel: "Monthly amount for " + (c.name || "category"), oninput: (e) => { c.budget = e.target.value; updateDraftTotal(); } }),
+    el("button", { class: "x", type: "button", textContent: "×", ariaLabel: "Remove " + (c.name || "category"), onclick: () => { draft.categories.splice(i, 1); renderSetup(); } }))));
   $("methodRows").replaceChildren(...draft.methods.map((m, i) => el("div", { class: "setrow m" },
-    el("input", { id: "method-" + i, value: m, placeholder: "e.g. Chase Visa", ariaLabel: "Payment method", oninput: (e) => { draft.methods[i] = e.target.value; } }),
-    el("button", { type: "button", textContent: "×", ariaLabel: "Remove " + (m || "payment method"), onclick: () => { draft.methods.splice(i, 1); renderSetup(); } }))));
+    el("input", { class: "text", id: "method-" + i, value: m, placeholder: "e.g. Chase Visa", ariaLabel: "Payment method", oninput: (e) => { draft.methods[i] = e.target.value; } }),
+    el("button", { class: "x", type: "button", textContent: "×", ariaLabel: "Remove " + (m || "payment method"), onclick: () => { draft.methods.splice(i, 1); renderSetup(); } }))));
   updateDraftTotal();
 }
 $("addCat").onclick = () => { draft.categories.push({ name: "", budget: "" }); renderSetup(); $("cat-name-" + (draft.categories.length - 1)).focus(); };
@@ -458,7 +529,8 @@ $("saveSetup").onclick = () => {
   state.setup = { categories, methods };
   if (!save()) return;
   loadDraft(); render();
-  msg("setupMsg", "Saved.", "ok");
+  msg("setupMsg", "");
+  toast("Saved setup");
 };
 
 /* ---------- backup ---------- */
@@ -493,17 +565,14 @@ $("confirmRestore").onclick = () => {
   state = pendingRestore; pendingRestore = null;
   $("confirmRestore").hidden = true;
   if (!save()) return;
-  stopEdit(); loadDraft(); render();
-  msg("backupMsg", "Restored.", "ok");
+  loadDraft(); render();
+  msg("backupMsg", "");
+  toast("Restored from backup");
 };
 
-/* ---------- month nav + start ---------- */
-$("prev").onclick = () => { month = shiftMonth(month, -1); render(); };
-$("next").onclick = () => { month = shiftMonth(month, 1); render(); };
 // another tab or the home-screen copy changed the data
-window.addEventListener("storage", (e) => { if (e.key === KEY) { state = load(); loadDraft(); render(); } });
+addEventListener("storage", (e) => { if (e.key === KEY) { state = load(); loadDraft(); render(); } });
 
-$("date").value = todayISO();
 loadDraft();
 render();
 </script>
