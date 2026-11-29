@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daily Spending</title>
-<meta name="theme-color" content="#f5f5e4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#031f12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="themeColor" content="#f5f5e4">
+<!-- light unless she picked Dark or Match phone in Setup; set before paint so there's no flash -->
+<script>try { var t = localStorage.getItem("daily-spending-theme"); if (t === "dark" || t === "system") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Spending">
@@ -29,8 +30,16 @@
   --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
   color-scheme: light;
 }
+:root[data-theme="dark"] {
+  --bg: #031f12; --surface: #0b2c1f; --ink: #f5f5e4; --muted: #a0aa9a; --line: #1c3a2d;
+  --accent: #bcdbf0; --accent-ink: #031f12; --accent-soft: #1f3b33;
+  --over: #f0907a; --over-soft: #3a1f18; --back: #bcdbf0;
+  --hero-bg: #084634; --hero-ink: #f5f5e4; --hero-track: rgba(245,245,228,.18); --hero-fill: #bcdbf0; --hero-over-bg: #6a2a1f;
+  --shadow: rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root[data-theme="system"] {
     --bg: #031f12; --surface: #0b2c1f; --ink: #f5f5e4; --muted: #a0aa9a; --line: #1c3a2d;
     --accent: #bcdbf0; --accent-ink: #031f12; --accent-soft: #1f3b33;
     --over: #f0907a; --over-soft: #3a1f18; --back: #bcdbf0;
@@ -121,6 +130,7 @@ button.pill { min-height: 44px; padding: 0 16px; font-size: 0.95rem; font-weight
 .textbtn:active { background: var(--accent-soft); }
 form.col { display: flex; flex-direction: column; gap: 22px; padding-top: 8px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--accent-soft); border-radius: 14px; padding: 4px; }
+.seg.three { grid-template-columns: repeat(3, 1fr); }
 .seg label, .chip { position: relative; }
 .seg span { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 10px; font-weight: 600; font-size: 0.95rem; color: var(--muted); }
 .seg input:checked + span { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
@@ -203,6 +213,13 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
       <button class="secondary" type="button" id="addMethod">Add payment method</button>
       <button class="primary" type="button" id="saveSetup">Save setup</button>
       <p class="msg" id="setupMsg" role="status"></p>
+      <hr>
+      <h2>Appearance</h2>
+      <div class="seg three" role="radiogroup" aria-label="Appearance">
+        <label><input class="sr" type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input class="sr" type="radio" name="theme" value="dark"><span>Dark</span></label>
+        <label><input class="sr" type="radio" name="theme" value="system"><span>Match phone</span></label>
+      </div>
       <hr>
       <h2>Backup</h2>
       <p class="muted" style="margin:-10px 0 0">Everything is saved on this phone only. Save a backup now and then (to Files, email, or Drive) so nothing is lost if the phone is replaced or the browser is cleared.</p>
@@ -572,6 +589,25 @@ $("confirmRestore").onclick = () => {
   msg("backupMsg", "");
   toast("Restored from backup");
 };
+
+/* ---------- appearance (per device, light by default) ---------- */
+const THEME_KEY = "daily-spending-theme";
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+let themePref = "light";
+try { themePref = localStorage.getItem(THEME_KEY) || "light"; } catch {}
+if (!["light", "dark", "system"].includes(themePref)) themePref = "light";
+function applyTheme() {
+  document.documentElement.dataset.theme = themePref;
+  const dark = themePref === "dark" || (themePref === "system" && darkQuery.matches);
+  $("themeColor").content = dark ? "#031f12" : "#f5f5e4";
+  for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === themePref;
+}
+for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener("change", () => {
+  themePref = r.value; applyTheme();
+  try { localStorage.setItem(THEME_KEY, themePref); } catch {}
+});
+darkQuery.addEventListener?.("change", applyTheme);
+applyTheme();
 
 // another tab or the home-screen copy changed the data
 addEventListener("storage", (e) => { if (e.key === KEY) { state = load(); loadDraft(); render(); } });
